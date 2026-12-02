@@ -3,13 +3,15 @@
  * Database seed script — run after `pnpm --filter db push`
  * Usage: node scripts/seed.mjs
  */
-import { execSync } from "child_process";
+import { execFileSync } from "child_process";
 
 const db = process.env.DATABASE_URL;
 if (!db) throw new Error("DATABASE_URL is not set");
 
+// execFileSync does not invoke a shell, so arguments are passed verbatim to
+// psql. This eliminates command-injection via DATABASE_URL.
 function sql(query) {
-  execSync(`psql "${db}" -c ${JSON.stringify(query)}`, { stdio: "inherit" });
+  execFileSync("psql", [db, "-c", query], { stdio: "inherit" });
 }
 
 console.log("🌱 Seeding database...");
@@ -25,16 +27,19 @@ ON CONFLICT (slug) DO NOTHING;
 `);
 console.log("✓ Categories");
 
+// Chefs — no unique business key; clear then insert for idempotency
+sql(`DELETE FROM chefs;`);
 sql(`
 INSERT INTO chefs (name, name_ar, bio, bio_ar, image_url, specialties, specialties_ar, rating, joined_year, item_count)
 VALUES
   ('Nadia Hassan', 'نادية حسن', 'A third-generation home cook from Zamalek. Her koshari and molokhia are legendary among regulars.', 'طاهية منزلية من الجيل الثالث من الزمالك.', '/chef1.png', ARRAY['Egyptian Classics', 'Family Meals'], ARRAY['الكلاسيكيات المصرية', 'وجبات العائلة'], 4.9, 2017, 12),
   ('Samira El-Masry', 'سميرة المصري', 'Born in Alexandria, Samira specializes in seafood, stuffed vegetables, and her famous Om Ali.', 'ولدت في الإسكندرية. تتخصص في المأكولات البحرية والخضروات المحشية وأم عليها الشهيرة.', '/chef2.png', ARRAY['Seafood', 'Desserts', 'Alexandrian Cuisine'], ARRAY['مأكولات بحرية', 'حلويات', 'مطبخ إسكندراني'], 4.8, 2019, 9),
-  ('Heba Farouk', 'هبة فاروق', 'A nutritionist turned home chef creating healthy Egyptian dishes without compromising on taste.', 'اختصاصية تغذية تحولت إلى طاهية منزلية تبتكر أطباقًا مصرية صحية.', '/chef1.png', ARRAY['Healthy Cooking', 'Salads', 'Low-Calorie'], ARRAY['الطبخ الصحي', 'سلطات', 'قليل السعرات'], 4.7, 2020, 7)
-ON CONFLICT DO NOTHING;
+  ('Heba Farouk', 'هبة فاروق', 'A nutritionist turned home chef creating healthy Egyptian dishes without compromising on taste.', 'اختصاصية تغذية تحولت إلى طاهية منزلية تبتكر أطباقًا مصرية صحية.', '/chef1.png', ARRAY['Healthy Cooking', 'Salads', 'Low-Calorie'], ARRAY['الطبخ الصحي', 'سلطات', 'قليل السعرات'], 4.7, 2020, 7);
 `);
 console.log("✓ Chefs");
 
+// Menu items — depends on categories; clear then insert
+sql(`DELETE FROM menu_items;`);
 sql(`
 INSERT INTO menu_items (name, name_ar, description, description_ar, price, category_id, category_name, category_name_ar, image_url, dietary, chef_name, chef_name_ar, rating, prep_time_minutes, is_featured, is_available)
 SELECT v.name, v.name_ar, v.description, v.description_ar, v.price, c.id, c.name, c.name_ar, v.image_url, v.dietary, v.chef_name, v.chef_name_ar, v.rating, v.prep_time_minutes, v.is_featured, true
@@ -57,13 +62,14 @@ ON CONFLICT DO NOTHING;
 `);
 console.log("✓ Menu items");
 
+// Testimonials — no unique key; clear then insert for idempotency
+sql(`DELETE FROM testimonials;`);
 sql(`
 INSERT INTO testimonials (name, name_ar, quote, quote_ar, rating, avatar_url, role, role_ar)
 VALUES
   ('Ahmed Kamal', 'أحمد كمال', 'Get Mumm changed how our office eats! We order every Tuesday and the whole team loves the variety.', 'غيّر Get Mumm طريقة أكل مكتبنا! نطلب كل ثلاثاء ويعشق الفريق التنوع.', 5, '/chef1.png', 'Office Manager at TechCairo', 'مدير مكتب في تك كايرو'),
   ('Layla Mostafa', 'ليلى مصطفى', 'As a working mother, I rely on Get Mumm for healthy family dinners. The food tastes exactly like home cooking!', 'كأم عاملة، أعتمد على Get Mumm لعشاء عائلي صحي. الطعام بالضبط كالطبخ المنزلي!', 5, '/chef2.png', 'Mother of 3, Maadi', 'أم لثلاثة أطفال، المعادي'),
-  ('Omar Sherif', 'عمر شريف', 'The Om Ali is honestly better than any restaurant. Fresh, genuine, and delivered hot. 10/10 every time.', 'أم علي بصراحة أفضل من أي مطعم. طازج وحقيقي ويصل ساخنًا. 10/10 في كل مرة.', 5, '/chef1.png', 'Food Blogger', 'مدوّن طعام')
-ON CONFLICT DO NOTHING;
+  ('Omar Sherif', 'عمر شريف', 'The Om Ali is honestly better than any restaurant. Fresh, genuine, and delivered hot. 10/10 every time.', 'أم علي بصراحة أفضل من أي مطعم. طازج وحقيقي ويصل ساخنًا. 10/10 في كل مرة.', 5, '/chef1.png', 'Food Blogger', 'مدوّن طعام');
 `);
 console.log("✓ Testimonials");
 
@@ -77,13 +83,14 @@ ON CONFLICT (slug) DO NOTHING;
 `);
 console.log("✓ Blog posts");
 
+// Subscription plans — no unique key; clear then insert for idempotency
+sql(`DELETE FROM subscription_plans;`);
 sql(`
 INSERT INTO subscription_plans (name, name_ar, description, description_ar, price, period, target_audience, features, features_ar, is_popular)
 VALUES
   ('Individual', 'فردي', 'Perfect for one person who wants healthy homemade meals daily.', 'مثالي لشخص واحد يريد وجبات منزلية صحية يوميًا.', 420, 'monthly', 'individual', ARRAY['5 meals per week','Choose your dishes','Free delivery','Flexible schedule'], ARRAY['5 وجبات في الأسبوع','اختر أطباقك','توصيل مجاني','جدول مرن'], false),
   ('Family', 'عائلي', 'Feeds a family of 4 with variety and love every week.', 'يُطعم عائلة من 4 أفراد بتنوع وحب كل أسبوع.', 1200, 'monthly', 'family', ARRAY['15 meals per week','Family-sized portions','Free delivery','Weekly menu planning','Priority support'], ARRAY['15 وجبة في الأسبوع','حصص عائلية','توصيل مجاني','تخطيط القائمة الأسبوعية','دعم أولوية'], true),
-  ('Office', 'مؤسسي', 'Daily catering for teams of 10-50 people, delivered fresh.', 'تقديم طعام يومي للفرق من 10 إلى 50 شخصًا.', 6500, 'monthly', 'office', ARRAY['Custom team size','Dedicated account manager','Invoicing & reports','Free delivery','Nutritional info'], ARRAY['حجم فريق مخصص','مدير حساب مخصص','فواتير وتقارير','توصيل مجاني','معلومات غذائية'], false)
-ON CONFLICT DO NOTHING;
+  ('Office', 'مؤسسي', 'Daily catering for teams of 10-50 people, delivered fresh.', 'تقديم طعام يومي للفرق من 10 إلى 50 شخصًا.', 6500, 'monthly', 'office', ARRAY['Custom team size','Dedicated account manager','Invoicing & reports','Free delivery','Nutritional info'], ARRAY['حجم فريق مخصص','مدير حساب مخصص','فواتير وتقارير','توصيل مجاني','معلومات غذائية'], false);
 `);
 console.log("✓ Subscription plans");
 
