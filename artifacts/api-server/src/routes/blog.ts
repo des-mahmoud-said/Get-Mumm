@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, desc, type SQL } from "drizzle-orm";
+import { and, eq, desc, type SQL } from "drizzle-orm";
 import { db, blogPostsTable } from "@workspace/db";
 import {
   ListBlogPostsResponse,
@@ -26,7 +26,7 @@ router.get("/blog/posts", async (req, res): Promise<void> => {
   let query = db
     .select()
     .from(blogPostsTable)
-    .where(conditions.length > 0 ? conditions[0] : undefined)
+    .where(conditions.length > 0 ? and(...conditions) : undefined)
     .orderBy(desc(blogPostsTable.publishedAt));
 
   if (limit != null) {

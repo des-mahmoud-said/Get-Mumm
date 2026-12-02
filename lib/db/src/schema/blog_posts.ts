@@ -13,7 +13,7 @@ export const blogPostsTable = pgTable("blog_posts", {
   contentAr: text("content_ar").notNull(),
   imageUrl: text("image_url").notNull(),
   type: text("type").notNull().default("blog"),
-  publishedAt: text("published_at").notNull(),
+  publishedAt: timestamp("published_at", { withTimezone: true }).notNull().defaultNow(),
   author: text("author").notNull(),
   authorAr: text("author_ar").notNull(),
   readTimeMinutes: integer("read_time_minutes").notNull().default(5),
